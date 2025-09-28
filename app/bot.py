@@ -84,7 +84,7 @@ async def main() -> None:
         )
     )
 
-    # aiohttp на нестандартном локальном порту
+    # aiohttp на нестандартном локальном порту (только loopback)
     aio = web.Application()
     aio.router.add_get("/health", handle_health)
     runner = web.AppRunner(aio)
@@ -93,7 +93,19 @@ async def main() -> None:
     await site.start()
 
     log.warning("Bot starting")
-    await tg_app.run_polling(close_loop=False)
+
+    # Важно: запускаем PTB вручную в текущем event loop (без run_polling)
+    await tg_app.initialize()
+    await tg_app.start()
+    await tg_app.updater.start_polling()
+
+    try:
+        # держим процесс живым
+        await asyncio.Event().wait()
+    finally:
+        await tg_app.updater.stop()
+        await tg_app.stop()
+        await tg_app.shutdown()
 
 
 if __name__ == "__main__":
